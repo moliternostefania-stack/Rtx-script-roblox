@@ -1,0 +1,406 @@
+--[[
+    ========================================================================
+    ULTIMATE CRYTIX'S RTX: COMPLETE INTRO/OUTRO & FOG ENGINE v6.0
+    ========================================================================
+    Features: 
+      - Cinematic Intro: "Ultimate Crytix's RTX" Fading Entrance
+      - Enhanced Direct Light Intensity Balance (2.1 Value)
+      - Volumetric Atmospheric Fog Scattering (0.45 Density / 1.5 Haze)
+      - Cinematic Outro: "Ultimate Crytix's RTX Unloaded" Destructive Exit Sequence
+--]]
+
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+-- Cache Engine Defaults to Restore on Outro Break Execution
+local Backup_Tech = Lighting.Technology
+local Backup_Shadows = Lighting.GlobalShadows
+local Backup_Softness = Lighting.ShadowSoftness
+local Backup_Brightness = Lighting.Brightness
+local Backup_Diffuse = Lighting.EnvironmentDiffuseScale
+local Backup_Specular = Lighting.EnvironmentSpecularScale
+local Backup_Outdoor = Lighting.OutdoorAmbient
+
+local RTX_SETTINGS = {
+    Active = true,
+    Shadows = { Softness = 0.0, Enabled = true, Brightness = 2.1 }, 
+    Bloom = { Intensity = 0.8, Size = 18, Threshold = 0.85 },      
+    Color = { Contrast = 0.22, Saturation = 0.15, Tint = Color3.fromRGB(250, 250, 252) },
+    Atmosphere = { Density = 0.45, Glare = 0.4, Haze = 1.5 }        
+}
+
+-- Prevent Overlap Cleanup
+if PlayerGui:FindFirstChild("RTX_Controller_GUI") then PlayerGui.RTX_Controller_GUI:Destroy() end
+if PlayerGui:FindFirstChild("RTX_Intro_Sequence") then PlayerGui.RTX_Intro_Sequence:Destroy() end
+for _, effect in ipairs(Lighting:GetChildren()) do if effect.Name:match("^RTX_") then effect:Destroy() end end
+
+-- Create Post-Processing Instances
+local Bloom = Instance.new("BloomEffect")
+local ColorCorrection = Instance.new("ColorCorrectionEffect")
+local SunRays = Instance.new("SunRaysEffect")
+local Atmosphere = Instance.new("Atmosphere")
+
+Bloom.Name = "RTX_Premium_Bloom"
+ColorCorrection.Name = "RTX_Premium_Color"
+SunRays.Name = "RTX_Premium_Rays"
+Atmosphere.Name = "RTX_Premium_Atmosphere"
+
+local function ApplyRTXEnvironment()
+    if not RTX_SETTINGS.Active then return end
+    Lighting.Technology = Enum.Technology.Future
+    Lighting.GlobalShadows = RTX_SETTINGS.Shadows.Enabled
+    Lighting.ShadowSoftness = RTX_SETTINGS.Shadows.Softness
+    Lighting.Brightness = RTX_SETTINGS.Shadows.Brightness
+    Lighting.EnvironmentDiffuseScale = 0.90  
+    Lighting.EnvironmentSpecularScale = 0.95 
+    Lighting.OutdoorAmbient = Color3.fromRGB(45, 48, 55) 
+    
+    Bloom.Intensity = RTX_SETTINGS.Bloom.Intensity
+    Bloom.Size = RTX_SETTINGS.Bloom.Size
+    Bloom.Threshold = RTX_SETTINGS.Bloom.Threshold
+    Bloom.Parent = Lighting
+    
+    ColorCorrection.Brightness = -0.01
+    ColorCorrection.Contrast = RTX_SETTINGS.Color.Contrast
+    ColorCorrection.Saturation = RTX_SETTINGS.Color.Saturation
+    ColorCorrection.TintColor = RTX_SETTINGS.Color.Tint
+    ColorCorrection.Parent = Lighting
+    
+    SunRays.Intensity = 0.25 
+    SunRays.Spread = 0.65
+    SunRays.Parent = Lighting
+    
+    Atmosphere.Density = RTX_SETTINGS.Atmosphere.Density
+    Atmosphere.Glare = RTX_SETTINGS.Atmosphere.Glare
+    Atmosphere.Haze = RTX_SETTINGS.Atmosphere.Haze
+    Atmosphere.Color = Color3.fromRGB(170, 180, 195) 
+    Atmosphere.Parent = Lighting
+end
+
+-- ========================================================================
+-- [SECTION 2: CINEMATIC INTRO/OUTRO ANIMATION CANVAS]
+-- ========================================================================
+local IntroGui = Instance.new("ScreenGui")
+IntroGui.Name = "RTX_Intro_Sequence"
+IntroGui.ResetOnSpawn = false
+IntroGui.IgnoreGuiInset = true
+IntroGui.Parent = PlayerGui
+
+local IntroCanvas = Instance.new("Frame")
+IntroCanvas.Size = UDim2.new(1, 0, 1, 0)
+IntroCanvas.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
+IntroCanvas.BackgroundTransparency = 1 
+IntroCanvas.BorderSizePixel = 0
+IntroCanvas.Parent = IntroGui
+
+local IntroText = Instance.new("TextLabel")
+IntroText.Size = UDim2.new(1, 0, 0, 80)
+IntroText.Position = UDim2.new(0, 0, 0.45, 0)
+IntroText.BackgroundTransparency = 1
+IntroText.Text = "ULTIMATE CRYTIX'S RTX"
+IntroText.TextColor3 = Color3.fromRGB(255, 255, 255)
+IntroText.Font = Enum.Font.GothamBold
+IntroText.TextSize = 28
+IntroText.TextTransparency = 1 
+IntroText.Parent = IntroCanvas
+
+local TextGlow = Instance.new("UIStroke")
+TextGlow.Color = Color3.fromRGB(100, 180, 255)
+TextGlow.Thickness = 1.5
+TextGlow.Transparency = 1
+TextGlow.Parent = IntroText
+
+-- ========================================================================
+-- [SECTION 3: CORE HUD SYSTEM INTERFACE]
+-- ========================================================================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "RTX_Controller_GUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = PlayerGui
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 320, 0, 380)
+MainFrame.Position = UDim2.new(0.05, 0, 0.2, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Visible = false 
+MainFrame.Parent = ScreenGui
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 12)
+UICorner.Parent = MainFrame
+
+local UIStroke = Instance.new("UIStroke")
+UIStroke.Color = Color3.fromRGB(45, 45, 55)
+UIStroke.Thickness = 1.5
+UIStroke.Parent = MainFrame
+
+local Header = Instance.new("TextLabel")
+Header.Size = UDim2.new(1, 0, 0, 45)
+Header.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
+Header.Text = "  ULTIMATE CRYTIX'S RTX PANEL"
+Header.TextColor3 = Color3.fromRGB(230, 230, 245)
+Header.Font = Enum.Font.GothamBold
+Header.TextSize = 11
+Header.TextXAlignment = Enum.TextXAlignment.Left
+Header.Parent = MainFrame
+
+local HeaderCorner = Instance.new("UICorner")
+HeaderCorner.CornerRadius = UDim.new(0, 12)
+HeaderCorner.Parent = Header
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -40, 0, 7)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(38, 28, 32)
+CloseBtn.Text = "×"
+CloseBtn.TextColor3 = Color3.fromRGB(255, 90, 90)
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 18
+CloseBtn.Parent = Header
+
+local CloseCorner = Instance.new("UICorner")
+CloseCorner.CornerRadius = UDim.new(0, 6)
+CloseCorner.Parent = CloseBtn
+
+local ContentList = Instance.new("Frame")
+ContentList.Size = UDim2.new(1, -20, 1, -65)
+ContentList.Position = UDim2.new(0, 10, 0, 55)
+ContentList.BackgroundTransparency = 1
+ContentList.Parent = MainFrame
+
+local UIListLayout = Instance.new("UIListLayout")
+UIListLayout.Padding = UDim.new(0, 10)
+UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+UIListLayout.Parent = ContentList
+
+local function CreateToggleButton(name, text, layoutOrder, defaultState, callback)
+    local Row = Instance.new("Frame")
+    Row.Size = UDim2.new(1, 0, 0, 45)
+    Row.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
+    Row.BorderSizePixel = 0
+    Row.LayoutOrder = layoutOrder
+    Row.Parent = ContentList
+    
+    local RowCorner = Instance.new("UICorner")
+    RowCorner.CornerRadius = UDim.new(0, 8)
+    RowCorner.Parent = Row
+    
+    local Label = Instance.new("TextLabel")
+    Label.Size = UDim2.new(0.6, 0, 1, 0)
+    Label.Position = UDim2.new(0, 12, 0, 0)
+    Label.BackgroundTransparency = 1
+    Label.Text = text
+    Label.TextColor3 = Color3.fromRGB(190, 190, 205)
+    Label.Font = Enum.Font.GothamSemibold
+    Label.TextSize = 12
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+    Label.Parent = Row
+    
+    local Button = Instance.new("TextButton")
+    Button.Size = UDim2.new(0, 75, 0, 28)
+    Button.Position = UDim2.new(1, -87, 0, 8)
+    Button.BackgroundColor3 = defaultState and Color3.fromRGB(45, 135, 80) or Color3.fromRGB(60, 60, 70)
+    Button.Text = defaultState and "ON" or "OFF"
+    Button.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Button.Font = Enum.Font.GothamBold
+    Button.TextSize = 11
+    Button.Parent = Row
+    
+    local BtnCorner = Instance.new("UICorner")
+    BtnCorner.CornerRadius = UDim.new(0, 6)
+    BtnCorner.Parent = Button
+    
+    local state = defaultState
+    Button.MouseButton1Click:Connect(function()
+        if not RTX_SETTINGS.Active and name ~= "MasterRTX" then return end
+        state = not state
+        Button.Text = state and "ON" or "OFF"
+        local targetColor = state and Color3.fromRGB(45, 135, 80) or Color3.fromRGB(60, 60, 70)
+        TweenService:Create(Button, TweenInfo.new(0.2), {BackgroundColor3 = targetColor}):Play()
+        callback(state)
+    end)
+end
+
+CreateToggleButton("MasterRTX", "Enable Ray-Trace Engine", 1, true, function(state)
+    RTX_SETTINGS.Active = state
+    if state then ApplyRTXEnvironment() else
+        Bloom.Intensity = 0 SunRays.Intensity = 0 Atmosphere.Density = 0
+        Lighting.GlobalShadows = false ColorCorrection.Contrast = 0 ColorCorrection.Saturation = 0
+    end
+end)
+
+CreateToggleButton("HardShadows", "Knife-Edge Crisp Shadows", 2, true, function(state)
+    RTX_SETTINGS.Shadows.Softness = state and 0.0 or 0.4
+    Lighting.ShadowSoftness = RTX_SETTINGS.Shadows.Softness
+end)
+
+CreateToggleButton("AnamorphicBloom", "Matte Bloom Glow (0.8)", 3, true, function(state)
+    RTX_SETTINGS.Bloom.Intensity = state and 0.8 or 0.15
+    if RTX_SETTINGS.Active then Bloom.Intensity = RTX_SETTINGS.Bloom.Intensity end
+end)
+
+CreateToggleButton("Volumetrics", "Heavy Atmospheric Fog", 4, true, function(state)
+    RTX_SETTINGS.Atmosphere.Density = state and 0.45 or 0.0
+    RTX_SETTINGS.Atmosphere.Haze = state and 1.5 or 0.0
+    if RTX_SETTINGS.Active then 
+        Atmosphere.Density = RTX_SETTINGS.Atmosphere.Density 
+        Atmosphere.Haze = RTX_SETTINGS.Atmosphere.Haze
+    end
+end)
+
+-- ========================================================================
+-- [SECTION 4: CINEMATIC OUTRO UNLOAD PIPELINE]
+-- ========================================================================
+local function TriggerCinematicOutro()
+    RTX_SETTINGS.Active = false
+    
+    -- 1. Tween out the control frame graphics loop down to invisible
+    local mainCollapse = TweenService:Create(MainFrame, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+        Size = UDim2.new(0, 320, 0, 0),
+        BackgroundTransparency = 1
+    })
+    mainCollapse:Play()
+    
+    mainCollapse.Completed:Connect(function()
+        ScreenGui:Destroy() -- Vaporize active HUD
+        
+        -- 2. Build Outro Text System Instance Context
+        local OutroGui = Instance.new("ScreenGui")
+        OutroGui.Name = "RTX_Outro_Sequence"
+        OutroGui.IgnoreGuiInset = true
+        OutroGui.Parent = PlayerGui
+        
+        local OutroCanvas = Instance.new("Frame")
+        OutroCanvas.Size = UDim2.new(1, 0, 1, 0)
+        OutroCanvas.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
+        OutroCanvas.BackgroundTransparency = 1
+        OutroCanvas.BorderSizePixel = 0
+        OutroCanvas.Parent = OutroGui
+        
+        local OutroText = Instance.new("TextLabel")
+        OutroText.Size = UDim2.new(1, 0, 0, 80)
+        OutroText.Position = UDim2.new(0, 0, 0.45, 0)
+        OutroText.BackgroundTransparency = 1
+        OutroText.Text = "ULTIMATE CRYTIX'S RTX UNLOADED"
+        OutroText.TextColor3 = Color3.fromRGB(255, 120, 120) -- Soft warning crimson tint out
+        OutroText.Font = Enum.Font.GothamBold
+        OutroText.TextSize = 26
+        OutroText.TextTransparency = 1
+        OutroText.Parent = OutroCanvas
+        
+        local OutroGlow = Instance.new("UIStroke")
+        OutroGlow.Color = Color3.fromRGB(255, 75, 75)
+        OutroGlow.Thickness = 1.5
+        OutroGlow.Transparency = 1
+        OutroGlow.Parent = OutroText
+        
+        -- 3. Run Outro Fading Tween Timeline Sequence
+        TweenService:Create(OutroCanvas, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0.4}):Play()
+        task.wait(0.2)
+        TweenService:Create(OutroText, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {TextTransparency = 0}):Play()
+        TweenService:Create(OutroGlow, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Transparency = 0}):Play()
+        
+        -- 4. Environment Structural Restore Intercept Deletion Loop
+        local RestoreInfo = TweenInfo.new(1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+        TweenService:Create(Lighting, RestoreInfo, {
+            Brightness = Backup_Brightness,
+            ShadowSoftness = Backup_Softness,
+            GlobalShadows = Backup_Shadows,
+            EnvironmentDiffuseScale = Backup_Diffuse,
+            EnvironmentSpecularScale = Backup_Specular,
+            OutdoorAmbient = Backup_Outdoor
+        }):Play()
+        
+        -- Smoothly dissolve custom post instances out of memory pipeline spaces
+        TweenService:Create(Bloom, RestoreInfo, {Intensity = 0}):Play()
+        TweenService:Create(SunRays, RestoreInfo, {Intensity = 0}):Play()
+        TweenService:Create(Atmosphere, RestoreInfo, {Density = 0, Haze = 0}):Play()
+        TweenService:Create(ColorCorrection, RestoreInfo, {Contrast = 0, Saturation = 0}):Play()
+        
+        task.wait(2.0) -- Outro readability metric hold time frame
+        
+        -- 5. Complete Final Purge Fade-away Clear
+        TweenService:Create(OutroText, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {TextTransparency = 1}):Play()
+        TweenService:Create(OutroGlow, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Transparency = 1}):Play()
+        TweenService:Create(OutroCanvas, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {BackgroundTransparency = 1}):Play()
+        task.wait(0.6)
+        
+        -- Clean up post-effects structures safely from the workspace engine
+        Bloom:Destroy() ColorCorrection:Destroy() SunRays:Destroy() Atmosphere:Destroy()
+        OutroGui:Destroy()
+        Lighting.Technology = Backup_Tech
+        
+        print("[ULTIMATE CRYTIX'S RTX]: Engine completely stripped from workspace stack.")
+    end)
+end
+
+CloseBtn.MouseButton1Click:Connect(TriggerCinematicOutro)
+
+-- ========================================================================
+-- [SECTION 5: INTRO TIMELINE CONTROLLER & INITIALIZATION]
+-- ========================================================================
+task.spawn(function()
+    TweenService:Create(IntroCanvas, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0.4}):Play()
+    task.wait(0.3)
+    
+    TweenService:Create(IntroText, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {TextTransparency = 0}):Play()
+    TweenService:Create(TextGlow, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Transparency = 0}):Play()
+    task.wait(2.2) 
+    
+    TweenService:Create(IntroText, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {TextTransparency = 1}):Play()
+    TweenService:Create(TextGlow, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Transparency = 1}):Play()
+    TweenService:Create(IntroCanvas, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {BackgroundTransparency = 1}):Play()
+    task.wait(0.8)
+    
+    IntroGui:Destroy()
+    
+    ApplyRTXEnvironment()
+    MainFrame.Visible = true
+    MainFrame.Size = UDim2.new(0, 320, 0, 0)
+    TweenService:Create(MainFrame, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(0, 320, 0, 380)}):Play()
+end)
+
+-- ========================================================================
+-- [SECTION 6: REAL-TIME FRAME ENVIRONMENT SAFEGUARDS]
+-- ========================================================================
+RunService.Heartbeat:Connect(function()
+    if not RTX_SETTINGS.Active or not IntroGui then return end
+    local camera = workspace.CurrentCamera
+    if camera then
+        local sunDir = Lighting:GetSunDirection()
+        local camDir = camera.CFrame.LookVector
+        local dot = camDir:Dot(sunDir)
+        if dot > 0.5 then
+            local shift = (dot - 0.5) * 1.2
+            Bloom.Intensity = RTX_SETTINGS.Bloom.Intensity + (shift * 0.2)
+        else
+            Bloom.Intensity = RTX_SETTINGS.Bloom.Intensity
+        end
+    end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(3.0)
+        if RTX_SETTINGS.Active and not IntroGui:IsDescendantOf(game) then
+            if Lighting.Technology ~= Enum.Technology.Future then
+                Lighting.Technology = Enum.Technology.Future
+            end
+            if Lighting.ShadowSoftness ~= RTX_SETTINGS.Shadows.Softness then
+                Lighting.ShadowSoftness = RTX_SETTINGS.Shadows.Softness
+            end
+        end
+    end
+end)
+
+print("[ULTIMATE CRYTIX'S RTX]: Full Lifecycle Engine initialized successfully.")
